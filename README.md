@@ -1,10 +1,8 @@
-![stardeck icon](.claude-plugin/icon.png)
-
 # stardeck
 
 A cozy space theme for [Claude Code](https://claude.com/claude-code). A plum-and-amber starfield sits behind the conversation, and a small hi-fi deck above the prompt shows the few numbers worth watching while you work.
 
-![stardeck: a plum starfield with the deck above the prompt](assets/preview.svg)
+![stardeck: a plum starfield with shooting stars, and the deck above the prompt](assets/preview.gif)
 
 ## The deck
 
