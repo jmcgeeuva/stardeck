@@ -1,6 +1,6 @@
 {
   "name": "stardeck",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A cozy space theme for Claude Code: a plum-and-amber starfield backdrop and a hi-fi deck above the prompt with your usage limit, context, prompt-cache timer, turn tokens and git.",
   "author": { "name": "orzanai" },
   "license": "MIT",
