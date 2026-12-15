@@ -25,7 +25,7 @@ The rings and bars go sage, then amber, then rose as things fill up. When the de
 ## The rest of the theme
 
 - A lamp-warm plum palette for the whole app, in dark and light mode.
-- A deep-space backdrop on the desktop app: soft rose and violet nebula at the edges, and stars, a few of them twinkling slowly. The middle stays dark so text reads easily. It is cheap to draw (no blur, opacity-only animation) and rests when your system asks for reduced motion.
+- A deep-space backdrop on the desktop app: soft rose and violet nebula at the edges, and stars, a few of them twinkling slowly. Now and then a shooting star crosses near an edge: three faint streaks on cycles of 37, 53 and 71 seconds, each visible for about a second. The middle stays dark so text reads easily. It is cheap to draw (no blur; only opacity and position animate) and rests when your system asks for reduced motion.
 - A welcome line and an empty-prompt hint to match. No sounds.
 
 ## What it runs, reads and sends
