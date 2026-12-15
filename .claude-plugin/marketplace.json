@@ -1,0 +1,5 @@
+{
+  "name": "stardeck",
+  "owner": { "name": "orzanai" },
+  "plugins": [{ "name": "stardeck", "source": "./" }]
+}
