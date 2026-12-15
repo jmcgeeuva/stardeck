@@ -1,4 +1,4 @@
-<img src=".claude-plugin/icon.png" width="96" alt="stardeck icon">
+![stardeck icon](.claude-plugin/icon.png)
 
 # stardeck
 
@@ -27,6 +27,15 @@ The rings and bars go sage, then amber, then rose as things fill up. When the de
 - A lamp-warm plum palette for the whole app, in dark and light mode.
 - A deep-space backdrop on the desktop app: soft rose and violet nebula at the edges, and stars, a few of them twinkling slowly. The middle stays dark so text reads easily. It is cheap to draw (no blur, opacity-only animation) and rests when your system asks for reduced motion.
 - A welcome line and an empty-prompt hint to match. No sounds.
+
+## What it runs, reads and sends
+
+stardeck sends nothing anywhere: it makes no network requests, and it has no analytics or telemetry.
+
+- **Reads from Claude Code itself:** your plan's usage limits, how full the context is, the prompt-cache state, and token counts for each model request, through the plugin API. It also asks Claude Code how many subagents are running.
+- **Runs `git`, read-only, in the folder Claude Code is working in:** `git status --porcelain=v2 --branch --show-stash`, `git remote`, `git symbolic-ref --short refs/remotes/origin/HEAD`, `git for-each-ref` on your local branches, and `git rev-list --count` for up to six branches with no upstream. None of these change anything or contact a remote. Each has a 5-second timeout, and they run when a session starts, every 30 seconds, after each turn, and after Claude edits a file.
+- **Keeps:** the last numbers it showed, in the session's plugin state, so the deck survives a reload. Nothing is written to disk by the plugin, and nothing outlives the session.
+- **Changes:** the app's colors, the desktop backdrop, the welcome line and the empty-prompt hint. It doesn't touch your settings, permissions or files.
 
 ## Install
 

@@ -1,5 +1,15 @@
 {
   "name": "stardeck",
-  "owner": { "name": "orzanai" },
-  "plugins": [{ "name": "stardeck", "source": "./" }]
+  "owner": {
+    "name": "orzanai"
+  },
+  "metadata": {
+    "description": "stardeck: a cozy space theme and usage deck for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "stardeck",
+      "source": "./"
+    }
+  ]
 }
