@@ -1,78 +1,59 @@
-# stardeck
+# stardeck (display-only fork)
 
-A cozy space theme for [Claude Code](https://claude.com/claude-code). A plum-and-amber starfield sits behind the conversation, and a small hi-fi deck above the prompt shows the few numbers worth watching while you work.
-
-![stardeck: a plum starfield with shooting stars, and the deck above the prompt](assets/preview.gif)
-
-## The deck
+A small hi-fi deck above the prompt in [Claude Code](https://claude.com/claude-code) that shows the few numbers worth watching while you work, plus a canary that tells you when the model has stopped following a standing instruction. This is a display-only fork of [orzanai/stardeck](https://github.com/orzanai/stardeck) 0.1.3; see the fork notes below for what was removed and why.
 
 ![the deck](assets/deck.svg)
+
+## The deck
 
 From left to right:
 
 - **Health light.** Sage when all is well, amber when something needs a look, rose when it needs you now.
-- **Background tasks.** A small `⏵N` chip while shells or agents run in the background.
 - **Usage limit ring.** How much of your plan's limit is used (the 5-hour window when your plan has one, else the weekly one), when it resets, and a warning with the time you'd hit it if your current pace gets there first.
 - **Context ring.** How full the conversation's context is. From 70% it switches to how many tokens are left.
 - **Prompt-cache timer.** A countdown, in glowing amber digits, of how long the conversation stays cached. Reply before it runs out and the next turn reuses the cache. When it goes cold in a big conversation, the deck says how many tokens the next turn will re-send.
 - **Turn tokens.** Tokens used this turn (while Claude works) or last turn, with a bar for how much of it came from the cache.
-- **Git.** Branch, plus chips for commits not pushed or not pulled, added, changed and deleted files, conflicts, stashes, and branches never pushed. Shown in folders that are git repositories.
+- **Canary.** A bird that shows whether replies still start with your chosen phrase (see "Canary icon" below).
 
-The rings and bars go sage, then amber, then rose as things fill up. When the deck doesn't fit, it drops the turn tokens first, then git, then the timer; the limit and context rings always stay. In a terminal the same numbers show as one quiet line of text.
+The rings and bars go sage, then amber, then rose as things fill up. When the deck doesn't fit, it drops the turn tokens first, then the timer; the limit and context rings always stay. In a terminal the same numbers show as one quiet line of text.
 
-## The rest of the theme
-
-- A lamp-warm plum palette for the whole app, in dark and light mode.
-- A deep-space backdrop on the desktop app: soft rose and violet nebula at the edges, and stars, a few of them twinkling slowly. Now and then a shooting star crosses near an edge: three faint streaks on cycles of 37, 53 and 71 seconds, each visible for about a second. The middle stays dark so text reads easily. It is cheap to draw (no blur; only opacity and position animate) and rests when your system asks for reduced motion.
-- A welcome line and an empty-prompt hint to match. No sounds.
+Not in this fork: the git chips, the background-task chip, the theme and the desktop backdrop. They were removed to keep the plugin display-only.
 
 ## What it runs, reads and sends
 
-stardeck sends nothing anywhere: it makes no network requests, and it has no analytics or telemetry.
+The plugin sends nothing anywhere: it makes no network requests, and it has no analytics or telemetry. It runs no subprocesses and reads no files.
 
-- **Reads from Claude Code itself:** your plan's usage limits, how full the context is, the prompt-cache state, and token counts for each model request, through the plugin API. It also asks Claude Code how many subagents are running.
-- **Runs `git`, read-only, in the folder Claude Code is working in:** `git status --porcelain=v2 --branch --show-stash`, `git remote`, `git symbolic-ref --short refs/remotes/origin/HEAD`, `git for-each-ref` on your local branches, and `git rev-list --count` for up to six branches with no upstream. None of these change anything or contact a remote. Each has a 5-second timeout, and they run when a session starts, every 30 seconds, after each turn, and after Claude edits a file.
-- **Keeps:** the last numbers it showed, in the session's plugin state, so the deck survives a reload. Nothing is written to disk by the plugin, and nothing outlives the session.
-- **Changes:** the app's colors, the desktop backdrop, the welcome line and the empty-prompt hint. It doesn't touch your settings, permissions or files.
+- **Reads from Claude Code itself:** your plan's usage limits, how full the context is, the prompt-cache state, and token counts for each model request, through the plugin API. The canary also reads the first characters of each final answer, as described below.
+- **Keeps:** the last numbers it showed, in the session's plugin state, so the deck survives a reload, and the canary phrase you set, in the plugin store.
+- **Changes:** nothing. It doesn't touch your settings, permissions, files, theme or prompts.
 
-## Install
+## Install (this fork)
 
-At the prompt of a Claude Code terminal session:
-
-```
-/plugin install stardeck --marketplace orzanai/stardeck
-```
-
-Answer `y` to add the marketplace, then press Enter to install for your user. It is active right away, and in every session you start after.
-
-From a shell:
+This fork is installed from a local clone, so nothing updates by itself:
 
 ```bash
-claude plugin install stardeck --marketplace orzanai/stardeck
+git clone https://github.com/jmcgeeuva/stardeck && cd stardeck && git checkout display-only
+claude plugin marketplace add "$PWD"
+claude plugin install stardeck@stardeck
 ```
 
-In the Claude desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `orzanai/stardeck`, then **Add plugin**. A mod installed from a terminal also loads in the desktop app's Code sessions.
-
-To remove it: `claude plugin uninstall stardeck`.
+To remove it: `claude plugin uninstall stardeck@stardeck && claude plugin marketplace remove stardeck`.
 
 ## Develop
 
 ```bash
-git clone https://github.com/orzanai/stardeck
 claude --plugin-dir ./stardeck      # run it from the folder
 claude plugin test ./stardeck       # tests
 claude plugin validate ./stardeck   # what the engine will load or refuse
 ```
 
-- `hooks/register.tsx`: the theme, the live numbers and what is drawn where.
+- `hooks/register.tsx`: the hooks, the live numbers, the canary check and the phrase pane.
 - `hooks/deck.ts`: the deck, drawn as SVG.
-- `hooks/line.ts`: the one-line terminal version, and git status parsing.
-- `hooks/scene.ts`: the starfield backdrop.
-- `hooks/make-colors.js`: Claude Code's theme helper, copied in unchanged from its mod kit; it turns a few colors into a full palette.
+- `hooks/line.ts`: the one-line terminal version.
 
 ## License
 
-MIT, except `hooks/make-colors.js` and `hooks/make-colors.d.ts`, which come from Claude Code's mod kit.
+MIT.
 
 ---
 
