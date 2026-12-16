@@ -1,53 +1,23 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, SessionPromptCache, SessionRateLimit, ThemeSetArgs } from 'claude-code'
+import type { EngineInterface, Register, SessionPromptCache, SessionRateLimit } from 'claude-code'
 
-import type { Git, Snap } from '../types'
+import type { Snap } from '../types'
 import { buildDeck } from './deck'
-import { buildLine, C, parseStatus } from './line'
-import { makeColors } from './make-colors.js'
-import { SCENE } from './scene'
+import { buildLine } from './line'
+
+// Canary: the final answer of each turn should open with the canary phrase. The phrase
+// is the one set by clicking the bird (kept in the plugin store), else the plugin's
+// `canaryPhrase` setting. Empty means off (grey). Only the yes/no result is kept; the
+// answer text is never stored or sent.
+let canaryPhrase: string | null = null
+let settingPhrase = ''
+
+const asPhrase = (v: string): string | null => (v.trim() === '' ? null : v)
 
 const snapAtom = atom({ plugin: 'stardeck', key: 'snap' } as const, null)
+// Bumped only when the phrase is saved or turned off, to rebuild the pane's text box.
+const paneAtom = atom({ plugin: 'stardeck', key: 'pane' } as const, 0)
 const tickAtom = atom({ plugin: 'stardeck', key: 'tick' } as const, 0)
-const shellsAtom = atom({ plugin: 'stardeck', key: 'shells' } as const, [])
-
-// ---------- look ----------
-
-// Deep plum space with lamp-amber accents; a lavender dusk by day.
-const { theme, problems } = makeColors({
-  label: 'Stardeck',
-  roles: { accent: '#c9874a', danger: '#c8566a', success: '#6f9f74', warning: '#c08a2e', pro: '#8a6fb8' },
-  light: {
-    gray: {
-      anchors: {
-        'surface-0': '#ebe2df',
-        'surface-1': '#f1eae7',
-        'surface-2': '#f7f2f0',
-        'text-primary': '#2a2230',
-        'text-secondary': '#4d4257',
-        'text-muted': '#625670',
-      },
-    },
-  },
-  dark: {
-    gray: {
-      anchors: {
-        'surface-0': '#17131c',
-        'surface-1': '#1e1924',
-        'surface-2': '#252029',
-        'surface-3': '#2c2631',
-        'text-primary': '#ede6f0',
-        'text-secondary': '#cfc3d6',
-        'text-muted': '#a99db3',
-      },
-    },
-  },
-})
-
-const LOOK: ThemeSetArgs = {
-  colors: theme,
-  backdrop: { scene: 'deep-space', glass: { blur: 0, opacity: 0.86 } },
-}
 
 // ---------- live numbers (module state; a reload starts them over) ----------
 
@@ -65,19 +35,15 @@ const snap: Snap = {
   lastTurnCached: null,
   thisTurnCached: null,
   isWorking: false,
+  canaryDead: false,
+  canaryOff: true,
   running: 0,
   git: null,
 }
 const samples: { t: number; pct: number }[] = []
-let agentsRunning = 0
 let lastJson = ''
-let defaultBranch: string | null = null
-let hasRemote: boolean | null = null
-let isGitBusy = false
 
 async function publish($: EngineInterface) {
-  const shells = await read($, shellsAtom)
-  snap.running = agentsRunning + shells.length
   const json = JSON.stringify(snap)
   if (json === lastJson) return
   lastJson = json
@@ -128,87 +94,50 @@ async function refreshUsage($: EngineInterface) {
   takeUsage(now, usage.rateLimits, usage.context, usage.promptCache)
 }
 
-async function git($: EngineInterface, argv: string[]): Promise<string | null> {
-  try {
-    const r = await $.process.run(['git', ...argv], { timeoutMs: 5000 })
-    return r.exitCode === 0 ? r.stdout : null
-  } catch {
-    return null
-  }
+// Clicking the deck opens a small pane that shows the phrase in use and takes a new one
+// (Enter saves; empty or "Turn off" switches the canary off).
+const CANARY_PANE = 'canary'
+
+async function openCanaryPane($: EngineInterface) {
+  await $.ui.open({ id: CANARY_PANE, title: 'Canary phrase' })
 }
 
-async function refreshGit($: EngineInterface) {
-  if (isGitBusy) return
-  isGitBusy = true
-  try {
-    const status = await git($, ['status', '--porcelain=v2', '--branch', '--show-stash'])
-    if (status === null) {
-      snap.git = null
-      return
-    }
-    if (hasRemote === null) {
-      const remotes = await git($, ['remote'])
-      hasRemote = remotes !== null && remotes.trim() !== ''
-    }
-    if (defaultBranch === null) {
-      const head = await git($, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
-      defaultBranch = head ? head.trim().replace(/^origin\//, '') : 'main'
-    }
-    const base = parseStatus(status)
-    let unpushed = 0
-    const refs = await git($, ['for-each-ref', '--format=%(refname:short)%09%(upstream:short)%09%(upstream:track)', 'refs/heads'])
-    if (refs) {
-      const orphans: string[] = []
-      for (const line of refs.split('\n').filter(Boolean)) {
-        const [name, upstream, track] = line.split('\t')
-        if (!name || name === base.branch || name === defaultBranch) continue
-        if (upstream) {
-          if (track?.includes('ahead')) unpushed++
-        } else {
-          orphans.push(name)
-        }
-      }
-      for (const name of orphans.slice(0, 6)) {
-        const count = await git($, ['rev-list', '--count', `${defaultBranch}..${name}`])
-        if (count && Number(count.trim()) > 0) unpushed++
-      }
-    }
-    // With no remote there is nowhere to push: say nothing about pushing.
-    const next: Git = hasRemote
-      ? { ...base, isDefault: base.branch === defaultBranch, unpushedBranches: unpushed }
-      : { ...base, hasUpstream: true, isDefault: true, unpushedBranches: 0 }
-    snap.git = next
-  } finally {
-    isGitBusy = false
+async function saveCanary($: EngineInterface, value: string, keepOpen = false) {
+  await $.store.set('canaryPhrase', value)
+  canaryPhrase = asPhrase(value)
+  snap.canaryOff = canaryPhrase === null
+  snap.canaryDead = false
+  await publish($)
+  // Redraw the pane, whose text box is rebuilt (so it shows the empty default after a turn-off).
+  await update($, paneAtom, n => (n + 1) % 1_000_000)
+  if (keepOpen) {
+    $.ui.toast('Canary turned off. Reload plugins or start a new session to be sure it applies.')
+    return
   }
-}
-
-async function refreshAgents($: EngineInterface) {
-  try {
-    const agents = await $.agent.list()
-    agentsRunning = agents.filter(a => a.status === 'running' || a.status === 'pending' || a.status === 'waiting').length
-  } catch {
-    agentsRunning = 0
-  }
+  await $.ui.close({ id: CANARY_PANE })
+  $.ui.toast('Canary phrase saved. Reload plugins or start a new session to be sure it applies.')
 }
 
 // ---------- hooks ----------
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  settingPhrase = typeof options?.canaryPhrase === 'string' ? options.canaryPhrase : ''
   on('session.start', async ($, e, next) => {
     // A reload (or a restart) starts this module over: pick up what was last
     // shown, so the last turn's tokens and the limits survive it.
+    const chosen = await $.store.get('canaryPhrase')
+    canaryPhrase = asPhrase(typeof chosen === 'string' ? chosen : settingPhrase)
     const kept = await read($, snapAtom)
     if (kept) {
       Object.assign(snap, kept, { isWorking: false, thisTurn: null, thisTurnCached: null })
-      lastJson = JSON.stringify(snap)
     }
-    const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
-    if (unpainted !== undefined) $.ui.log(unpainted)
-    await $.theme.set(LOOK)
+    snap.canaryOff = canaryPhrase === null
+    // The phrase may have changed since the stored state was written, so a reload starts the check afresh.
+    snap.canaryDead = false
+    lastJson = JSON.stringify(snap)
 
     void (async () => {
-      await Promise.all([refreshUsage($), refreshGit($), refreshAgents($)])
+      await refreshUsage($)
       await publish($)
     })().catch(() => {})
 
@@ -218,11 +147,8 @@ export const register: Register = on => {
         void update($, tickAtom, n => (n + 1) % 1_000_000)
       }
     })
-    $.clock.every(5000, () => {
-      void refreshAgents($).then(() => publish($)).catch(() => {})
-    })
     $.clock.every(30_000, () => {
-      void Promise.all([refreshUsage($), refreshGit($)]).then(() => publish($)).catch(() => {})
+      void refreshUsage($).then(() => publish($)).catch(() => {})
     })
 
     return next(e)
@@ -259,6 +185,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId) return next(e)
+    if (canaryPhrase !== null && e.reason === 'answer' && e.answer.trim() !== '' && !e.answer.trimStart().startsWith(canaryPhrase)) snap.canaryDead = true
     snap.isWorking = false
     if (snap.thisTurn) {
       snap.lastTurn = snap.thisTurn
@@ -266,47 +193,21 @@ export const register: Register = on => {
     }
     snap.thisTurn = null
     snap.thisTurnCached = null
-    await Promise.all([refreshUsage($).catch(() => {}), refreshGit($)])
+    await refreshUsage($).catch(() => {})
     await publish($)
     return next(e)
   })
 
-  // Files changed: look at git again.
-  on('tool.call', { tool: ['Edit', 'Write', 'NotebookEdit'] }, async ($, e, next) => {
-    const result = await next(e)
-    void refreshGit($).then(() => publish($)).catch(() => {})
-    return result
-  })
-
-  // Background shells: counted while they run.
-  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
-    const result = await next(e)
-    const out = 'result' in result ? (result.result as { backgroundTaskId?: string } | undefined) : undefined
-    const id = out?.backgroundTaskId
-    if (id) {
-      await update($, shellsAtom, list => [...list.filter(x => x !== id), id].slice(-20))
-      await publish($)
-    }
-    return result
-  })
-
-  on('tool.call', { tool: 'TaskStop' }, async ($, e, next) => {
-    const result = await next(e)
-    const id = e.task_id ?? e.shell_id
-    if (id) {
-      await update($, shellsAtom, list => list.filter(x => x !== id))
-      await publish($)
-    }
-    return result
-  })
-
-  on('prompt.submit', async ($, e, next) => {
-    if (e.origin.kind === 'task-notification') {
-      const text = e.text
-      await update($, shellsAtom, list => list.filter(id => !text.includes(id)))
-      await publish($)
-    }
-    return next(e)
+  on('ui.render', { component: 'Pane', requestId: CANARY_PANE }, async ($, e) => {
+    const { Box, Text, Input, Button } = $.ui.resolve(e)
+    const tick = await read($, paneAtom) // a new key per change rebuilds the text box
+    return (
+      <Box flexDirection="column">
+        <Text>{canaryPhrase === null ? 'The canary is off. Add a phrase (your name, for example) and tell Claude to start every reply with it, e.g. in your CLAUDE.md.' : `Replies should start with "${canaryPhrase}". Type a new phrase and press Enter to change it.`}</Text>
+        <Input key={`phrase-${tick}`} value={canaryPhrase ?? ''} placeholder="Add a canary phrase here (your name, for example)" submitLabel="save" autoFocus onSubmit={v => void saveCanary($, v).catch(() => {})} />
+        <Button key="off" onPress={() => void saveCanary($, '', true).catch(() => {})}>Turn off</Button>
+      </Box>
+    )
   })
 
   // The one line above the prompt.
@@ -320,12 +221,17 @@ export const register: Register = on => {
     const now = await $.clock.now()
     // Desktop and mobile: the hi-fi deck, drawn.
     if (e.surface === 'desktop' || e.surface === 'mobile' || e.surface === 'vscode') {
-      const { Box, Svg } = $.ui.resolve(e)
+      const { Box, Svg, Button } = $.ui.resolve(e)
       // Keep every part; the drawing scales down to the slot it is given.
       const deck = buildDeck(live, now, Math.max(1100, e.props.bodyColumns * 9))
       return (
         <Box>
-          <Svg source={deck.svg} alt={deck.alt} />
+          <Button key="canary" plain onPress={() => {
+              // Not awaited: the press must finish at once, the dialog may stay open.
+              void openCanaryPane($).catch(() => {})
+            }}>
+            <Svg source={deck.svg} alt={deck.alt} />
+          </Button>
         </Box>
       )
     }
@@ -344,25 +250,5 @@ export const register: Register = on => {
         </Text>
       </Box>
     )
-  })
-
-  on('ui.render', { component: 'Placeholder' }, ($, e, next) =>
-    next({ ...e, props: { ...e.props, text: 'stars are out, what are we making?' } }),
-  )
-
-  on('ui.render', { component: 'Welcome' }, async ($, e, next) => {
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="column">
-        {await next(e)}
-        <Text color={C.amber}> ◐ late session · the stars are out</Text>
-      </Box>
-    )
-  })
-
-  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
-    if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
-    const { Svg } = $.ui.resolve(e)
-    return <Svg source={SCENE} alt="Deep space in plum and amber: soft nebula and slowly twinkling stars" />
   })
 }

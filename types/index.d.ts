@@ -31,12 +31,16 @@ export type Snap = {
   lastTurnCached: number | null
   thisTurnCached: number | null
   isWorking: boolean
+  /** True once a main-loop answer did not start with the canary phrase; stays true for the session. */
+  canaryDead: boolean
+  /** True when no canary phrase is set (setting or bird pane): the canary is grey and checks nothing. */
+  canaryOff: boolean
   running: number
   git: Git | null
 }
 
 declare module 'claude-code' {
   interface PluginState {
-    'stardeck': { snap: Snap | null; tick: number; shells: string[] }
+    'stardeck': { snap: Snap | null; tick: number; shells: string[]; pane: number }
   }
 }

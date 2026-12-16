@@ -142,6 +142,12 @@ export function buildLine(s: Snap, now: number, width: number): Run[] {
   if (s.isWorking && s.thisTurn) parts.push(tokens('turn', s.thisTurn, s.thisTurnCached))
   else if (s.lastTurn) parts.push(tokens('last', s.lastTurn, s.lastTurnCached))
 
+  parts.push({
+    runs: [{ text: s.canaryDead ? '⊘ canary dead · new tab' : s.canaryOff ? '🐤 off' : '🐤', color: s.canaryDead ? C.rose : s.canaryOff ? C.base : C.amber }],
+    level: s.canaryDead ? 2 : 0,
+    drop: 0,
+  })
+
   if (s.running > 0) parts.push({ runs: [{ text: `⏵ ${s.running} running`, color: C.amber }], level: 0, drop: 2 })
 
   if (s.git) parts.push(gitPart(s.git, false))
