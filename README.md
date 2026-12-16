@@ -73,3 +73,41 @@ claude plugin validate ./stardeck   # what the engine will load or refuse
 ## License
 
 MIT, except `hooks/make-colors.js` and `hooks/make-colors.d.ts`, which come from Claude Code's mod kit.
+
+---
+
+## Fork notes: `display-only` branch
+
+Fork of `orzanai/stardeck` v0.1.3 at commit `75ecca26a82fe00becda345552d07433a90c4c40`. Local review and edits are in commit `dd72932` (the notes below were added after it). The upstream sections above still describe the original plugin, including features this branch removed.
+
+### SkillSpector report on the original (before)
+
+`skillspector scan <repo> --no-llm` (v2.13.9) on `75ecca2`:
+
+- Score 34/100, severity MEDIUM, recommendation CAUTION.
+- 14 issues, all HIGH, all rule SC3 "Obfuscated Code" at 60% confidence, in seven places in `hooks/make-colors.js` (lines 618, 620, 701-705).
+- Two analyzers degraded (`bundled_execution_surface`, `static_patterns_tool_misuse`), plus parser-limit notices.
+
+### Changes
+
+- Removed `hooks/make-colors.js` and `hooks/make-colors.d.ts` (vendored theme helper) and the theme override that used it.
+- Removed `hooks/scene.ts` and the desktop starfield backdrop.
+- Removed the welcome-line and placeholder text rewrites.
+- Removed the `git` subprocess calls (status, remote, symbolic-ref, for-each-ref, rev-list) and the agent list polling.
+- Removed the `tool.call` hooks (Edit/Write/Bash/TaskStop) and the `prompt.submit` hook that tracked background shells.
+- Removed `assets/preview.gif` and the scene-size test; updated the `plugin.json` description.
+- Kept: the usage, context and prompt-cache gauges, turn tokens, and the `session.start`, `session.measure`, `turn.*` and `ui.render` (AbovePrompt) hooks, with a 1s countdown timer and a 30s usage refresh.
+- `hooks/line.ts` and `hooks/deck.ts` are unchanged. Their git and running-count display code is dead, because those fields are now always empty.
+
+### Why
+
+- The SC3 findings were in the vendored color tables, long hex strings that read as encoded payloads. Most likely false positives, but they can't be cleared without reading them, and they only served the theme override. Removing the theme removed the file and the findings.
+- The other removals are not SkillSpector fixes. They make the plugin display-only: no theme, backdrop or text changes, no subprocesses, and no hooks on tool calls or prompts.
+
+### SkillSpector report on this branch (after)
+
+`skillspector scan . --no-llm`: score 0/100, severity LOW, recommendation CAUTION. No SC3 findings. The same two analyzers are still degraded. The plugin was not compiled or unit-tested here; it was tested live against `/usage` and `/context`.
+
+### Updates
+
+Nothing updates automatically. Upstream changes must be merged into this fork, reviewed and rescanned.
