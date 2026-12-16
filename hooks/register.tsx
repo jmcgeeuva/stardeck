@@ -11,19 +11,6 @@ import { buildLine } from './line'
 // text and the file are never stored or sent (the phrase itself is kept in memory).
 let canaryPhrase: string | null = null
 
-// Read through the plugin runtime's own $.fs and $.env (no Node modules). Any failure
-// (no file, no CANARY line, read refused) leaves the canary grey instead of stopping
-// the plugin.
-async function loadCanaryPhrase($: EngineInterface): Promise<string | null> {
-  try {
-    const dir = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
-    const text = await $.fs.read(`${dir}/CLAUDE.md`)
-    const m = /^[ \t]*CANARY:[ \t]*(.+?)[ \t]*$/m.exec(text)
-    return m?.[1] ?? null
-  } catch {
-    return null
-  }
-}
 
 const snapAtom = atom({ plugin: 'stardeck', key: 'snap' } as const, null)
 const tickAtom = atom({ plugin: 'stardeck', key: 'tick' } as const, 0)
@@ -105,17 +92,21 @@ async function refreshUsage($: EngineInterface) {
 
 // ---------- hooks ----------
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  // The phrase comes from the plugin's `canaryPhrase` setting; empty means the canary is off (grey).
+  const phrase = typeof options?.canaryPhrase === 'string' ? options.canaryPhrase : ''
+  const CANARY_PHRASE: string | null = phrase.trim() === '' ? null : phrase
   on('session.start', async ($, e, next) => {
     // A reload (or a restart) starts this module over: pick up what was last
     // shown, so the last turn's tokens and the limits survive it.
-    canaryPhrase = await loadCanaryPhrase($)
+    canaryPhrase = CANARY_PHRASE
     const kept = await read($, snapAtom)
     if (kept) {
       Object.assign(snap, kept, { isWorking: false, thisTurn: null, thisTurnCached: null })
     }
     snap.canaryOff = canaryPhrase === null
-    if (snap.canaryOff) snap.canaryDead = false
+    // The phrase may have changed since the stored state was written, so a reload starts the check afresh.
+    snap.canaryDead = false
     lastJson = JSON.stringify(snap)
 
     void (async () => {

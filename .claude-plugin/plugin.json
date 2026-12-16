@@ -18,5 +18,14 @@
   "network": {
     "hosts": []
   },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "canaryPhrase": {
+      "type": "string",
+      "title": "Canary phrase",
+      "description": "Phrase every reply should start with, e.g. \"Jonathan,\" (match the instruction in your CLAUDE.md). Leave empty to switch the canary off (grey).",
+      "default": "",
+      "required": false
+    }
+  }
 }

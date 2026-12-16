@@ -115,7 +115,7 @@ Nothing updates automatically. Upstream changes must be merged into this fork, r
 
 ### Canary icon (added on this branch)
 
-A bird icon at the end of the deck (and a short mark in the terminal line). Yellow while the session is following the rule that every final answer starts with the phrase set in `CANARY` (the `CANARY: <phrase>` line in `~/.claude/CLAUDE.md`). When a main-loop `turn.complete` has a non-empty answer that does not start with it, the icon turns red with a ring and a slash, the LED turns red, and it stays that way for the session (start a new tab).
+A bird icon at the end of the deck (and a short mark in the terminal line). Yellow while the session is following the rule that every final answer starts with the phrase set in the plugin's `canaryPhrase` setting. When a main-loop `turn.complete` has a non-empty answer that does not start with it, the icon turns red with a ring and a slash, the LED turns red, and it stays that way for the session (start a new tab).
 
 Data access note: this reads the final answer text of each turn in the `turn.complete` hook, only to compare its first characters. Only a true/false flag is kept; the text is not stored, logged or sent anywhere. Aborted, error and refused turns and empty answers are ignored, and subagent turns are skipped.
 
@@ -126,13 +126,12 @@ It is a drift detector, named after the canary in a coal mine. Long sessions, co
 - **Yellow bird:** every main-loop final answer so far has started with the phrase.
 - **Red ringed and struck-through bird, red LED:** at least one answer did not. It stays red for the rest of the session, because one miss is enough to show the instructions were lost at some point.
 - **Grey bird (terminal: `🐤 off`):** no canary is declared, so nothing is checked.
-- **Declaring the phrase:** add one line to your global `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`), followed by the instruction that makes the model use it, for example:
+- **Declaring the phrase:** set the plugin's `canaryPhrase` option, and put a matching instruction in your global `~/.claude/CLAUDE.md` so the model uses it (for example, "Start every reply with `Jonathan,`"). In `~/.claude/settings.json`:
 
-  ```
-  CANARY: Jonathan,
-  Start every reply with the CANARY phrase above.
+  ```json
+  "pluginConfigs": { "stardeck@stardeck": { "options": { "canaryPhrase": "Jonathan," } } }
   ```
 
-  The text after `CANARY:` to the end of the line is the phrase. It is read once at session start, so restart or open a new tab after editing. The plugin reads that file only to find this line; nothing else from it is kept, and nothing is sent anywhere. Project-level `CLAUDE.md` files are not read.
+  An empty or missing value means no canary (grey). The plugin never reads `CLAUDE.md`: a hooks module may not use Node modules, and reading the file through `$.fs` stopped the deck from showing in the desktop app. A reload of the plugin clears a red state, so the check starts again with whatever phrase is set.
 - **Tested live:** the red state was confirmed by sending one reply that deliberately did not start with the phrase.
 - **Limits:** it checks one phrase, so it shows that one rule is being followed, not that all rules are. Turns with an empty answer, or that were aborted, errored or refused, are ignored, and so are subagent turns. A user-requested one-off exception, like the test above, trips it too.
