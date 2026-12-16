@@ -33,6 +33,8 @@ export type Snap = {
   isWorking: boolean
   /** True once a main-loop answer did not start with the canary phrase; stays true for the session. */
   canaryDead: boolean
+  /** True when no `CANARY: <phrase>` line was found in CLAUDE.md: the canary is grey and checks nothing. */
+  canaryOff: boolean
   running: number
   git: Git | null
 }

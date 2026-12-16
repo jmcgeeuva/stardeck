@@ -137,9 +137,9 @@ function tokens(s: Snap): Section | null {
 /** The canary: a yellow bird while the session follows the name rule; red, ringed and struck through once it stops. */
 const RED = '#e5484d'
 
-function canary(dead: boolean): Section {
-  const fill = dead ? RED : '#f6cf4a'
-  const wing = dead ? '#a8262b' : '#e0a92e'
+function canary(dead: boolean, off: boolean): Section {
+  const fill = dead ? RED : off ? '#8b8b94' : '#f6cf4a'
+  const wing = dead ? '#a8262b' : off ? '#6e6e77' : '#e0a92e'
   return {
     width: 56,
     level: dead ? 2 : 0,
@@ -245,8 +245,8 @@ export function buildDeck(s: Snap, now: number, maxWidth: number): Deck {
     sections.push(t)
     if (s.isWorking ? s.thisTurn : s.lastTurn) alt.push(`${s.isWorking ? 'this turn' : 'last turn'} ${k((s.isWorking ? s.thisTurn : s.lastTurn) ?? 0)} tokens`)
   }
-  sections.push(canary(s.canaryDead))
-  alt.push(s.canaryDead ? 'canary dead: start a new tab' : 'canary alive')
+  sections.push(canary(s.canaryDead, s.canaryOff))
+  alt.push(s.canaryDead ? 'canary dead: start a new tab' : s.canaryOff ? 'canary off: no CANARY line in CLAUDE.md' : 'canary alive')
   if (s.git) {
     sections.push(git(s.git))
     alt.push(`git ${s.git.branch}`)

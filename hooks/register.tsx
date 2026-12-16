@@ -5,9 +5,26 @@ import type { Snap } from '../types'
 import { buildDeck } from './deck'
 import { buildLine } from './line'
 
-// Canary: the final answer of each turn should open with this phrase. Only the
-// yes/no result is kept; the answer text itself is never stored or sent.
-const CANARY = 'Jonathan,'
+// Canary: the final answer of each turn should open with the phrase declared by a
+// `CANARY: <phrase>` line in the user's global CLAUDE.md. With no such line the
+// canary is grey and checks nothing. Only the yes/no result is kept; the answer
+// text and the file are never stored or sent (the phrase itself is kept in memory).
+let canaryPhrase: string | null = null
+
+// Imports are dynamic and inside the try so a runtime that blocks node:* modules
+// only turns the canary grey instead of stopping the whole plugin from loading.
+async function loadCanaryPhrase(): Promise<string | null> {
+  try {
+    const { readFileSync } = await import('node:fs')
+    const { homedir } = await import('node:os')
+    const { join } = await import('node:path')
+    const dir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
+    const m = /^[ \t]*CANARY:[ \t]*(.+?)[ \t]*$/m.exec(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'))
+    return m ? m[1] : null
+  } catch {
+    return null
+  }
+}
 
 const snapAtom = atom({ plugin: 'stardeck', key: 'snap' } as const, null)
 const tickAtom = atom({ plugin: 'stardeck', key: 'tick' } as const, 0)
@@ -29,6 +46,7 @@ const snap: Snap = {
   thisTurnCached: null,
   isWorking: false,
   canaryDead: false,
+  canaryOff: true,
   running: 0,
   git: null,
 }
@@ -92,11 +110,14 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // A reload (or a restart) starts this module over: pick up what was last
     // shown, so the last turn's tokens and the limits survive it.
+    canaryPhrase = await loadCanaryPhrase()
     const kept = await read($, snapAtom)
     if (kept) {
       Object.assign(snap, kept, { isWorking: false, thisTurn: null, thisTurnCached: null })
-      lastJson = JSON.stringify(snap)
     }
+    snap.canaryOff = canaryPhrase === null
+    if (snap.canaryOff) snap.canaryDead = false
+    lastJson = JSON.stringify(snap)
 
     void (async () => {
       await refreshUsage($)
@@ -147,7 +168,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId) return next(e)
-    if (e.reason === 'answer' && e.answer.trim() !== '' && !e.answer.trimStart().startsWith(CANARY)) snap.canaryDead = true
+    if (canaryPhrase !== null && e.reason === 'answer' && e.answer.trim() !== '' && !e.answer.trimStart().startsWith(canaryPhrase)) snap.canaryDead = true
     snap.isWorking = false
     if (snap.thisTurn) {
       snap.lastTurn = snap.thisTurn
