@@ -31,6 +31,8 @@ export type Snap = {
   lastTurnCached: number | null
   thisTurnCached: number | null
   isWorking: boolean
+  /** True once a main-loop answer did not start with the canary phrase; stays true for the session. */
+  canaryDead: boolean
   running: number
   git: Git | null
 }

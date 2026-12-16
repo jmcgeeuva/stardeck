@@ -111,3 +111,9 @@ Fork of `orzanai/stardeck` v0.1.3 at commit `75ecca26a82fe00becda345552d07433a90
 ### Updates
 
 Nothing updates automatically. Upstream changes must be merged into this fork, reviewed and rescanned.
+
+### Canary icon (added on this branch)
+
+A bird icon at the end of the deck (and a short mark in the terminal line). Yellow while the session is following the rule that every final answer starts with the phrase set in `CANARY` (`hooks/register.tsx`, currently `Jonathan,`). When a main-loop `turn.complete` has a non-empty answer that does not start with it, the icon turns red with a ring and a slash, the LED turns red, and it stays that way for the session (start a new tab).
+
+Data access note: this reads the final answer text of each turn in the `turn.complete` hook, only to compare its first characters. Only a true/false flag is kept; the text is not stored, logged or sent anywhere. Aborted, error and refused turns and empty answers are ignored, and subagent turns are skipped.

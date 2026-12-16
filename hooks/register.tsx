@@ -5,6 +5,10 @@ import type { Snap } from '../types'
 import { buildDeck } from './deck'
 import { buildLine } from './line'
 
+// Canary: the final answer of each turn should open with this phrase. Only the
+// yes/no result is kept; the answer text itself is never stored or sent.
+const CANARY = 'Jonathan,'
+
 const snapAtom = atom({ plugin: 'stardeck', key: 'snap' } as const, null)
 const tickAtom = atom({ plugin: 'stardeck', key: 'tick' } as const, 0)
 
@@ -24,6 +28,7 @@ const snap: Snap = {
   lastTurnCached: null,
   thisTurnCached: null,
   isWorking: false,
+  canaryDead: false,
   running: 0,
   git: null,
 }
@@ -142,6 +147,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId) return next(e)
+    if (e.reason === 'answer' && e.answer.trim() !== '' && !e.answer.trimStart().startsWith(CANARY)) snap.canaryDead = true
     snap.isWorking = false
     if (snap.thisTurn) {
       snap.lastTurn = snap.thisTurn

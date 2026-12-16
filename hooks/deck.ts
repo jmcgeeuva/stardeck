@@ -134,6 +134,37 @@ function tokens(s: Snap): Section | null {
   }
 }
 
+/** The canary: a yellow bird while the session follows the name rule; red, ringed and struck through once it stops. */
+const RED = '#e5484d'
+
+function canary(dead: boolean): Section {
+  const fill = dead ? RED : '#f6cf4a'
+  const wing = dead ? '#a8262b' : '#e0a92e'
+  return {
+    width: 56,
+    level: dead ? 2 : 0,
+    drop: 0,
+    draw: x => {
+      const cx = x + 28
+      const bird = [
+        `<polygon points="-10,1 -19,-3 -17,7" fill="${fill}"/>`,
+        `<ellipse cx="0" cy="3" rx="11" ry="8" fill="${fill}"/>`,
+        `<circle cx="8" cy="-5" r="6" fill="${fill}"/>`,
+        `<polygon points="13,-6 19,-4 13,-3" fill="${D.amber}"/>`,
+        `<ellipse cx="-1" cy="3" rx="6" ry="4" fill="${wing}"/>`,
+        `<circle cx="10" cy="-6" r="1.2" fill="#2a2030"/>`,
+        `<path d="M-2 10v4M3 10v4" stroke="${D.amber}" stroke-width="1.5" stroke-linecap="round"/>`,
+      ].join('')
+      const out = [`<g transform="translate(${cx} ${MID}) scale(0.85)">${bird}</g>`]
+      if (dead) {
+        out.push(`<circle cx="${cx}" cy="${MID}" r="23" fill="none" stroke="${RED}" stroke-width="3"/>`)
+        out.push(`<line x1="${cx - 16}" y1="${MID - 16}" x2="${cx + 16}" y2="${MID + 16}" stroke="${RED}" stroke-width="3" stroke-linecap="round"/>`)
+      }
+      return out.join('')
+    },
+  }
+}
+
 function git(g: Git): Section {
   const chips: { label: string; level: Level }[] = []
   if (g.conflicts) chips.push({ label: `⚠ ${g.conflicts}`, level: 2 })
@@ -214,6 +245,8 @@ export function buildDeck(s: Snap, now: number, maxWidth: number): Deck {
     sections.push(t)
     if (s.isWorking ? s.thisTurn : s.lastTurn) alt.push(`${s.isWorking ? 'this turn' : 'last turn'} ${k((s.isWorking ? s.thisTurn : s.lastTurn) ?? 0)} tokens`)
   }
+  sections.push(canary(s.canaryDead))
+  alt.push(s.canaryDead ? 'canary dead: start a new tab' : 'canary alive')
   if (s.git) {
     sections.push(git(s.git))
     alt.push(`git ${s.git.branch}`)
