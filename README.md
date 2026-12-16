@@ -2,9 +2,9 @@
 
 A small hi-fi deck above the prompt in [Claude Code](https://claude.com/claude-code) that shows the few numbers worth watching while you work, plus a canary that tells you when the model has stopped following a standing instruction. This is a display-only fork of [orzanai/stardeck](https://github.com/orzanai/stardeck) 0.1.3; see the fork notes below for what was removed and why.
 
-![the deck](assets/deck.svg)
-
 ## The deck
+
+![the deck: 5-hour limit, context, cache timer, last turn tokens and the canary](assets/deck.png)
 
 From left to right:
 
