@@ -11,15 +11,14 @@ import { buildLine } from './line'
 // text and the file are never stored or sent (the phrase itself is kept in memory).
 let canaryPhrase: string | null = null
 
-// Imports are dynamic and inside the try so a runtime that blocks node:* modules
-// only turns the canary grey instead of stopping the whole plugin from loading.
-async function loadCanaryPhrase(): Promise<string | null> {
+// Read through the plugin runtime's own $.fs and $.env (no Node modules). Any failure
+// (no file, no CANARY line, read refused) leaves the canary grey instead of stopping
+// the plugin.
+async function loadCanaryPhrase($: EngineInterface): Promise<string | null> {
   try {
-    const { readFileSync } = await import('node:fs')
-    const { homedir } = await import('node:os')
-    const { join } = await import('node:path')
-    const dir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
-    const m = /^[ \t]*CANARY:[ \t]*(.+?)[ \t]*$/m.exec(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'))
+    const dir = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
+    const text = await $.fs.read(`${dir}/CLAUDE.md`)
+    const m = /^[ \t]*CANARY:[ \t]*(.+?)[ \t]*$/m.exec(text)
     return m ? m[1] : null
   } catch {
     return null
@@ -110,7 +109,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     // A reload (or a restart) starts this module over: pick up what was last
     // shown, so the last turn's tokens and the limits survive it.
-    canaryPhrase = await loadCanaryPhrase()
+    canaryPhrase = await loadCanaryPhrase($)
     const kept = await read($, snapAtom)
     if (kept) {
       Object.assign(snap, kept, { isWorking: false, thisTurn: null, thisTurnCached: null })
