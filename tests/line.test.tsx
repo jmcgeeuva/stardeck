@@ -24,6 +24,8 @@ const base: Snap = {
   lastTurnCached: null,
   thisTurnCached: null,
   isWorking: false,
+  canaryDead: false,
+  canaryOff: true,
   running: 0,
   git: { branch: 'main', isDefault: true, hasUpstream: true, ahead: 2, behind: 0, added: 1, modified: 2, deleted: 0, untracked: 0, conflicts: 0, stash: 0, unpushedBranches: 0 },
 }

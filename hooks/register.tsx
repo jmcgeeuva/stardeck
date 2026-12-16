@@ -19,7 +19,7 @@ async function loadCanaryPhrase($: EngineInterface): Promise<string | null> {
     const dir = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
     const text = await $.fs.read(`${dir}/CLAUDE.md`)
     const m = /^[ \t]*CANARY:[ \t]*(.+?)[ \t]*$/m.exec(text)
-    return m ? m[1] : null
+    return m?.[1] ?? null
   } catch {
     return null
   }
