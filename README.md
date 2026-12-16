@@ -97,7 +97,8 @@ Fork of `orzanai/stardeck` v0.1.3 at commit `75ecca26a82fe00becda345552d07433a90
 - Removed the `tool.call` hooks (Edit/Write/Bash/TaskStop) and the `prompt.submit` hook that tracked background shells.
 - Removed `assets/preview.gif` and the scene-size test; updated the `plugin.json` description.
 - Kept: the usage, context and prompt-cache gauges, turn tokens, and the `session.start`, `session.measure`, `turn.*` and `ui.render` (AbovePrompt) hooks, with a 1s countdown timer and a 30s usage refresh.
-- `hooks/line.ts` and `hooks/deck.ts` are unchanged. Their git and running-count display code is dead, because those fields are now always empty.
+- Added placeholder slots in `hooks/deck.ts`, so a new tab's deck is the same size before the first reply (it otherwise grows when the first data arrives). Gauges that have no data yet show as empty slots.
+- The git and running-count display code in `hooks/line.ts` and `hooks/deck.ts` is dead, because those fields are now always empty.
 
 ### Why
 
