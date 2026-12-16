@@ -5,14 +5,18 @@ import type { Snap } from '../types'
 import { buildDeck } from './deck'
 import { buildLine } from './line'
 
-// Canary: the final answer of each turn should open with the phrase declared by a
-// `CANARY: <phrase>` line in the user's global CLAUDE.md. With no such line the
-// canary is grey and checks nothing. Only the yes/no result is kept; the answer
-// text and the file are never stored or sent (the phrase itself is kept in memory).
+// Canary: the final answer of each turn should open with the canary phrase. The phrase
+// is the one set by clicking the bird (kept in the plugin store), else the plugin's
+// `canaryPhrase` setting. Empty means off (grey). Only the yes/no result is kept; the
+// answer text is never stored or sent.
 let canaryPhrase: string | null = null
+let settingPhrase = ''
 
+const asPhrase = (v: string): string | null => (v.trim() === '' ? null : v)
 
 const snapAtom = atom({ plugin: 'stardeck', key: 'snap' } as const, null)
+// Bumped only when the phrase is saved or turned off, to rebuild the pane's text box.
+const paneAtom = atom({ plugin: 'stardeck', key: 'pane' } as const, 0)
 const tickAtom = atom({ plugin: 'stardeck', key: 'tick' } as const, 0)
 
 // ---------- live numbers (module state; a reload starts them over) ----------
@@ -90,16 +94,39 @@ async function refreshUsage($: EngineInterface) {
   takeUsage(now, usage.rateLimits, usage.context, usage.promptCache)
 }
 
+// Clicking the deck opens a small pane that shows the phrase in use and takes a new one
+// (Enter saves; empty or "Turn off" switches the canary off).
+const CANARY_PANE = 'canary'
+
+async function openCanaryPane($: EngineInterface) {
+  await $.ui.open({ id: CANARY_PANE, title: 'Canary phrase' })
+}
+
+async function saveCanary($: EngineInterface, value: string, keepOpen = false) {
+  await $.store.set('canaryPhrase', value)
+  canaryPhrase = asPhrase(value)
+  snap.canaryOff = canaryPhrase === null
+  snap.canaryDead = false
+  await publish($)
+  // Redraw the pane, whose text box is rebuilt (so it shows the empty default after a turn-off).
+  await update($, paneAtom, n => (n + 1) % 1_000_000)
+  if (keepOpen) {
+    $.ui.toast('Canary turned off. Reload plugins or start a new session to be sure it applies.')
+    return
+  }
+  await $.ui.close({ id: CANARY_PANE })
+  $.ui.toast('Canary phrase saved. Reload plugins or start a new session to be sure it applies.')
+}
+
 // ---------- hooks ----------
 
 export const register: Register = (on, options) => {
-  // The phrase comes from the plugin's `canaryPhrase` setting; empty means the canary is off (grey).
-  const phrase = typeof options?.canaryPhrase === 'string' ? options.canaryPhrase : ''
-  const CANARY_PHRASE: string | null = phrase.trim() === '' ? null : phrase
+  settingPhrase = typeof options?.canaryPhrase === 'string' ? options.canaryPhrase : ''
   on('session.start', async ($, e, next) => {
     // A reload (or a restart) starts this module over: pick up what was last
     // shown, so the last turn's tokens and the limits survive it.
-    canaryPhrase = CANARY_PHRASE
+    const chosen = await $.store.get('canaryPhrase')
+    canaryPhrase = asPhrase(typeof chosen === 'string' ? chosen : settingPhrase)
     const kept = await read($, snapAtom)
     if (kept) {
       Object.assign(snap, kept, { isWorking: false, thisTurn: null, thisTurnCached: null })
@@ -171,6 +198,18 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  on('ui.render', { component: 'Pane', requestId: CANARY_PANE }, async ($, e) => {
+    const { Box, Text, Input, Button } = $.ui.resolve(e)
+    const tick = await read($, paneAtom) // a new key per change rebuilds the text box
+    return (
+      <Box flexDirection="column">
+        <Text>{canaryPhrase === null ? 'The canary is off. Add a phrase (your name, for example) and tell Claude to start every reply with it, e.g. in your CLAUDE.md.' : `Replies should start with "${canaryPhrase}". Type a new phrase and press Enter to change it.`}</Text>
+        <Input key={`phrase-${tick}`} value={canaryPhrase ?? ''} placeholder="Add a canary phrase here (your name, for example)" submitLabel="save" autoFocus onSubmit={v => void saveCanary($, v).catch(() => {})} />
+        <Button key="off" onPress={() => void saveCanary($, '', true).catch(() => {})}>Turn off</Button>
+      </Box>
+    )
+  })
+
   // The one line above the prompt.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || e.props.isCollapsed) return next(e)
@@ -182,12 +221,17 @@ export const register: Register = (on, options) => {
     const now = await $.clock.now()
     // Desktop and mobile: the hi-fi deck, drawn.
     if (e.surface === 'desktop' || e.surface === 'mobile' || e.surface === 'vscode') {
-      const { Box, Svg } = $.ui.resolve(e)
+      const { Box, Svg, Button } = $.ui.resolve(e)
       // Keep every part; the drawing scales down to the slot it is given.
       const deck = buildDeck(live, now, Math.max(1100, e.props.bodyColumns * 9))
       return (
         <Box>
-          <Svg source={deck.svg} alt={deck.alt} />
+          <Button key="canary" plain onPress={() => {
+              // Not awaited: the press must finish at once, the dialog may stay open.
+              void openCanaryPane($).catch(() => {})
+            }}>
+            <Svg source={deck.svg} alt={deck.alt} />
+          </Button>
         </Box>
       )
     }

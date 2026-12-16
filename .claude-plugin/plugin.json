@@ -23,7 +23,7 @@
     "canaryPhrase": {
       "type": "string",
       "title": "Canary phrase",
-      "description": "Phrase every reply should start with, e.g. \"Jonathan,\" (match the instruction in your CLAUDE.md). Leave empty to switch the canary off (grey).",
+      "description": "Phrase every reply should start with, e.g. your name followed by a comma (match the instruction in your CLAUDE.md). Leave empty to switch the canary off (grey).",
       "default": "",
       "required": false
     }

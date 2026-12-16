@@ -115,7 +115,7 @@ Nothing updates automatically. Upstream changes must be merged into this fork, r
 
 ### Canary icon (added on this branch)
 
-A bird icon at the end of the deck (and a short mark in the terminal line). Yellow while the session is following the rule that every final answer starts with the phrase set in the plugin's `canaryPhrase` setting. When a main-loop `turn.complete` has a non-empty answer that does not start with it, the icon turns red with a ring and a slash, the LED turns red, and it stays that way for the session (start a new tab).
+A bird icon at the end of the deck (and a short mark in the terminal line). Yellow while the session is following the rule that every final answer starts with the phrase set by the user: clicking the deck opens a small pane to type it, or it comes from the plugin's `canaryPhrase` setting. When a main-loop `turn.complete` has a non-empty answer that does not start with it, the icon turns red with a ring and a slash, the LED turns red, and it stays that way for the session (start a new tab).
 
 Data access note: this reads the final answer text of each turn in the `turn.complete` hook, only to compare its first characters. Only a true/false flag is kept; the text is not stored, logged or sent anywhere. Aborted, error and refused turns and empty answers are ignored, and subagent turns are skipped.
 
@@ -126,12 +126,15 @@ It is a drift detector, named after the canary in a coal mine. Long sessions, co
 - **Yellow bird:** every main-loop final answer so far has started with the phrase.
 - **Red ringed and struck-through bird, red LED:** at least one answer did not. It stays red for the rest of the session, because one miss is enough to show the instructions were lost at some point.
 - **Grey bird (terminal: `🐤 off`):** no canary is declared, so nothing is checked.
-- **Declaring the phrase:** set the plugin's `canaryPhrase` option, and put a matching instruction in your global `~/.claude/CLAUDE.md` so the model uses it (for example, "Start every reply with `Jonathan,`"). In `~/.claude/settings.json`:
+- **Setting the phrase:** click the deck (desktop), type a phrase in the pane and press Enter. **Turn off** clears it and resets the text box to its empty default. The phrase is kept in the plugin store, so it persists across sessions and takes precedence over the setting below. Saving shows a toast: reload plugins or start a new session to be sure it applies (the phrase already applies in the current session). Put a matching instruction in your global `~/.claude/CLAUDE.md` so the model uses it (for example, "Start every reply with `Jonathan,`").
+- **Default:** off. A new user sees the grey bird until a phrase is added. The plugin's `canaryPhrase` option (empty by default) can supply one instead, in `~/.claude/settings.json`:
 
   ```json
   "pluginConfigs": { "stardeck@stardeck": { "options": { "canaryPhrase": "Jonathan," } } }
   ```
 
-  An empty or missing value means no canary (grey). The plugin never reads `CLAUDE.md`: a hooks module may not use Node modules, and reading the file through `$.fs` stopped the deck from showing in the desktop app. A reload of the plugin clears a red state, so the check starts again with whatever phrase is set.
+- **No file reads:** the plugin never reads `CLAUDE.md`. A hooks module may not use Node modules, and reading the file through `$.fs` stopped the deck from showing in the desktop app. A reload of the plugin clears a red state, so the check starts again with whatever phrase is set.
+- **Terminal:** the `🐤 off` mark is text only and cannot be clicked; set the phrase from the desktop deck or the option.
+- **Not possible:** a plugin cannot run `/reload-plugins` for you; the desktop app refuses it ("isn't available over a remote connection").
 - **Tested live:** the red state was confirmed by sending one reply that deliberately did not start with the phrase.
 - **Limits:** it checks one phrase, so it shows that one rule is being followed, not that all rules are. Turns with an empty answer, or that were aborted, errored or refused, are ignored, and so are subagent turns. A user-requested one-off exception, like the test above, trips it too.

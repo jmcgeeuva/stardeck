@@ -33,7 +33,7 @@ export type Snap = {
   isWorking: boolean
   /** True once a main-loop answer did not start with the canary phrase; stays true for the session. */
   canaryDead: boolean
-  /** True when no `CANARY: <phrase>` line was found in CLAUDE.md: the canary is grey and checks nothing. */
+  /** True when no canary phrase is set (setting or bird pane): the canary is grey and checks nothing. */
   canaryOff: boolean
   running: number
   git: Git | null
@@ -41,6 +41,6 @@ export type Snap = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'stardeck': { snap: Snap | null; tick: number; shells: string[] }
+    'stardeck': { snap: Snap | null; tick: number; shells: string[]; pane: number }
   }
 }

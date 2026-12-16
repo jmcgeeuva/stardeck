@@ -246,7 +246,7 @@ export function buildDeck(s: Snap, now: number, maxWidth: number): Deck {
     if (s.isWorking ? s.thisTurn : s.lastTurn) alt.push(`${s.isWorking ? 'this turn' : 'last turn'} ${k((s.isWorking ? s.thisTurn : s.lastTurn) ?? 0)} tokens`)
   }
   sections.push(canary(s.canaryDead, s.canaryOff))
-  alt.push(s.canaryDead ? 'canary dead: start a new tab' : s.canaryOff ? 'canary off: no CANARY line in CLAUDE.md' : 'canary alive')
+  alt.push(s.canaryDead ? 'canary dead: start a new tab' : s.canaryOff ? 'canary off: click the deck to set a phrase' : 'canary alive')
   if (s.git) {
     sections.push(git(s.git))
     alt.push(`git ${s.git.branch}`)
@@ -292,3 +292,4 @@ ${body.join('')}
 </svg>`
   return { svg, width, height: H, alt: alt.join('; ') || 'usage deck' }
 }
+
