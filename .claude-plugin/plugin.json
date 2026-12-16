@@ -1,7 +1,7 @@
 {
   "name": "stardeck",
   "version": "0.1.3",
-  "description": "A cozy space theme for Claude Code: a plum-and-amber starfield backdrop and a hi-fi deck above the prompt with your usage limit, context, prompt-cache timer, turn tokens and git.",
+  "description": "Display-only usage deck above the prompt: usage limit pace, context, prompt-cache timer, turn tokens. Fork of orzanai/stardeck 0.1.3 with theme, backdrop, git, shell tracking and text rewrites removed.",
   "author": {
     "name": "orzanai"
   },

@@ -3,7 +3,6 @@ import { expect, test } from 'claude-code/testing'
 import type { Snap } from '../types'
 import { buildDeck } from '../hooks/deck'
 import { buildLine, parseStatus } from '../hooks/line'
-import { SCENE } from '../hooks/scene'
 
 const NOW = Date.UTC(2026, 11, 11, 12)
 const text = (s: Snap, w = 200) => buildLine(s, NOW, w).map(r => r.text).join('')
@@ -83,9 +82,6 @@ test('the band draws on the desktop', async ($, on) => {
   await ui.unmount()
 })
 
-test('the scene stays small', () => {
-  expect(SCENE.length < 30000).toBe(true)
-})
 
 test('the deck draws gauges, timer, tokens and git, and fits narrow slots', () => {
   const d = buildDeck({ ...base, limits: [{ kind: 'seven_day', pct: 27, resetsAt: NOW + 2 * 86_400_000 }] }, NOW, 2000)
