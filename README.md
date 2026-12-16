@@ -109,6 +109,12 @@ Fork of `orzanai/stardeck` v0.1.3 at commit `75ecca26a82fe00becda345552d07433a90
 
 `skillspector scan . --no-llm`: score 0/100, severity LOW, recommendation CAUTION. No SC3 findings. The same two analyzers are still degraded. The plugin was not compiled or unit-tested here; it was tested live against `/usage` and `/context`.
 
+### SkillSpector report after the canary changes
+
+`skillspector scan <export of HEAD> --no-llm` (v2.13.9), on `ac75190`: score 22/100, severity MEDIUM, recommendation CAUTION. One finding: HIGH AS1 "Agent Config Directory Access" at `README.md:130`, a false positive, because that line only names `~/.claude/settings.json` as the place for the optional `canaryPhrase` option; the plugin never reads or writes it. No findings in the plugin code. Four analyzers degraded, plus parse-limit notices for `hooks/deck.ts`, `hooks/line.ts` and `hooks/register.tsx`.
+
+Scan an export (`git archive HEAD`), not the working folder: the engine writes `.claude-plugin/types/` there (git-ignored, not part of the repo), and scanning it scores 100/100 CRITICAL from the engine's own type files.
+
 ### Updates
 
 Nothing updates automatically. Upstream changes must be merged into this fork, reviewed and rescanned.
