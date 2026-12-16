@@ -36,10 +36,10 @@ function text(x: number, y: number, body: string, size: number, fill: string, op
 }
 
 /** A ring gauge with its value inside and a label and note beside it. */
-function gauge(name: string, pct: number, level: Level, note: string, noteLevel: Level): Section {
+function gauge(name: string, pct: number | null, level: Level, note: string, noteLevel: Level): Section {
   const r = 21
   const c = 2 * Math.PI * r
-  const shown = Math.max(0, Math.min(100, pct))
+  const shown = Math.max(0, Math.min(100, pct ?? 0))
   return {
     width: 150,
     level,
@@ -49,7 +49,7 @@ function gauge(name: string, pct: number, level: Level, note: string, noteLevel:
       return [
         `<circle cx="${cx}" cy="${MID}" r="${r}" fill="none" stroke="${D.track}" stroke-width="5"/>`,
         `<circle cx="${cx}" cy="${MID}" r="${r}" fill="none" stroke="${tone(level)}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${((shown / 100) * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${MID})"/>`,
-        text(cx, MID + 4.5, `${Math.round(pct)}`, 13, D.value, { anchor: 'middle', weight: 700, mono: true }),
+        text(cx, MID + 4.5, pct === null ? '–' : `${Math.round(pct)}`, 13, pct === null ? D.label : D.value, { anchor: 'middle', weight: 700, mono: true }),
         text(x + 62, MID - 6, name, 10, D.label, { weight: 600, spacing: 2 }),
         text(x + 62, MID + 11, note, 11.5, noteLevel ? tone(noteLevel) : D.value, { weight: 500 }),
       ].join('')
@@ -57,8 +57,21 @@ function gauge(name: string, pct: number, level: Level, note: string, noteLevel:
   }
 }
 
+/** Empty slots keep the deck the same size before the first reply fills them in. */
+function waiting(kind: 'cache' | 'tokens'): Section {
+  return {
+    width: 150,
+    level: 0,
+    drop: kind === 'cache' ? 1 : 3,
+    draw: x =>
+      kind === 'cache'
+        ? [text(x + 34, MID + 3, '–:––', 22, D.track, { weight: 600, mono: true }), text(x + 34, MID + 26, 'cache –', 10.5, D.label, { weight: 500 })].join('')
+        : [text(x, MID - 8, 'LAST TURN', 10, D.label, { weight: 600, spacing: 2 }), text(x, MID + 10, '–', 18, D.track, { weight: 700, mono: true })].join(''),
+  }
+}
+
 function cache(s: Snap, now: number): Section | null {
-  if (s.cacheWarm === null) return null
+  if (s.cacheWarm === null) return waiting('cache')
   const left = s.cacheExpiresAt === null ? null : s.cacheExpiresAt - now
   const resend = s.recacheTokens ?? s.ctxTokens ?? 0
   const big = resend >= 80_000 || (s.ctxPct ?? 0) >= 40
@@ -101,7 +114,7 @@ function cache(s: Snap, now: number): Section | null {
 function tokens(s: Snap): Section | null {
   const isLive = s.isWorking && !!s.thisTurn
   const total = isLive ? s.thisTurn! : s.lastTurn
-  if (!total) return null
+  if (!total) return waiting('tokens')
   const cached = (isLive ? s.thisTurnCached : s.lastTurnCached) ?? 0
   const share = total > 0 ? cached / total : 0
   return {
@@ -181,6 +194,8 @@ export function buildDeck(s: Snap, now: number, maxWidth: number): Deck {
     sections.push({ ...gauge('WEEK', week.pct, level, week.resetsAt ? `resets ${when(week.resetsAt, now)}` : '', 0), drop: 3 })
     alt.push(`weekly limit ${Math.round(week.pct)}%`)
   }
+  if (!main) sections.push(gauge('5-HOUR', null, 0, 'after 1st reply', 0))
+  if (s.ctxPct === null) sections.push(gauge('CONTEXT', null, 0, '', 0))
   if (s.ctxPct !== null) {
     const pct = s.ctxPct
     const level: Level = pct >= 85 ? 2 : pct >= 70 ? 1 : 0
@@ -192,12 +207,12 @@ export function buildDeck(s: Snap, now: number, maxWidth: number): Deck {
   const c = cache(s, now)
   if (c) {
     sections.push(c)
-    alt.push(s.isWorking ? 'cache: working' : s.cacheWarm ? `cache warm` : 'cache cold')
+    if (s.cacheWarm !== null) alt.push(s.isWorking ? 'cache: working' : s.cacheWarm ? `cache warm` : 'cache cold')
   }
   const t = tokens(s)
   if (t) {
     sections.push(t)
-    alt.push(`${s.isWorking ? 'this turn' : 'last turn'} ${k((s.isWorking ? s.thisTurn : s.lastTurn) ?? 0)} tokens`)
+    if (s.isWorking ? s.thisTurn : s.lastTurn) alt.push(`${s.isWorking ? 'this turn' : 'last turn'} ${k((s.isWorking ? s.thisTurn : s.lastTurn) ?? 0)} tokens`)
   }
   if (s.git) {
     sections.push(git(s.git))
