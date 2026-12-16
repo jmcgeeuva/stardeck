@@ -118,3 +118,13 @@ Nothing updates automatically. Upstream changes must be merged into this fork, r
 A bird icon at the end of the deck (and a short mark in the terminal line). Yellow while the session is following the rule that every final answer starts with the phrase set in `CANARY` (`hooks/register.tsx`, currently `Jonathan,`). When a main-loop `turn.complete` has a non-empty answer that does not start with it, the icon turns red with a ring and a slash, the LED turns red, and it stays that way for the session (start a new tab).
 
 Data access note: this reads the final answer text of each turn in the `turn.complete` hook, only to compare its first characters. Only a true/false flag is kept; the text is not stored, logged or sent anywhere. Aborted, error and refused turns and empty answers are ignored, and subagent turns are skipped.
+
+#### What the canary is for
+
+It is a drift detector, named after the canary in a coal mine. Long sessions, context compaction and summaries can silently drop standing instructions. This fork uses one such instruction as the probe: the user's global `CLAUDE.md` tells the model to start every reply with a fixed phrase, and the canary checks that it still does. If the phrase disappears, the model has probably lost that file's instructions, which is a signal to start a fresh session before trusting anything else it says it is following.
+
+- **Yellow bird:** every main-loop final answer so far has started with the phrase.
+- **Red ringed and struck-through bird, red LED:** at least one answer did not. It stays red for the rest of the session, because one miss is enough to show the instructions were lost at some point.
+- **Change the phrase:** edit `CANARY` in `hooks/register.tsx` to match your own `CLAUDE.md` rule, then restart.
+- **Tested live:** the red state was confirmed by sending one reply that deliberately did not start with the phrase.
+- **Limits:** it checks one phrase, so it shows that one rule is being followed, not that all rules are. Turns with an empty answer, or that were aborted, errored or refused, are ignored, and so are subagent turns. A user-requested one-off exception, like the test above, trips it too.
